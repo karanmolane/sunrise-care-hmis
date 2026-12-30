@@ -4,8 +4,12 @@ A full-stack-style **Hospital Management Information System** for Indian hospita
 
 > **Demo only: all data is synthetic. Do not enter real patient data.**
 
-**Live demo:** _add your deployed link here (for example https://hmis-demo.is-a.dev)_
-**Screenshots:** _add 3 to 4 images or a short GIF in `docs/screenshots/` and link them here_
+**Live demo:** https://sunrise-care-hmis.vercel.app
+
+![Login](docs/screenshots/login.png)
+![Doctor workbench](docs/screenshots/doctor.png)
+![Billing](docs/screenshots/billing.png)
+![Pharmacy](docs/screenshots/pharmacy.png)
 
 ## Tech stack
 
