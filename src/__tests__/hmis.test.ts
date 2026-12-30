@@ -17,6 +17,10 @@ import {
 import { createSeedDatabase, DEMO_FIXTURE_IDS } from '../services/seedData';
 import type { Drug, DrugBatch, Patient, TaxRule } from '../types/hmis';
 
+// Seed data is generated relative to the real clock, so tests that move the clock
+// use a day a few days AFTER today. Seeded demo Break-Glass grants are then always expired.
+const TEST_DAY = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const SAMPLE_TAX_RULES: TaxRule[] = [
   { id: '1', name: 'Consult', category: 'CONSULTATION', hsnSac: '999312', gstRatePercent: 0, validFrom: '2022-07-18', validTo: '2030-12-31' },
   { id: '2', name: 'ICU', category: 'ROOM_ICU', hsnSac: '999311', gstRatePercent: 0, validFrom: '2022-07-18', validTo: '2030-12-31' },
@@ -39,7 +43,7 @@ describe('GST calculation & multi-series invoice splitting', () => {
       ],
       SAMPLE_TAX_RULES,
       0,
-      '2026-12-07T10:00:00Z'
+      `${TEST_DAY}T10:00:00Z`
     );
 
     const hc = drafts.find((d) => d.series === 'INV-HC')!;
@@ -107,7 +111,7 @@ describe('Credit & Debit Notes with proportional GST and cap enforcement', () =>
       invoiceNumber: 'INV-HC-2026-00010',
       patientId: 'p1',
       createdByUserId: 'u1',
-      issuedAt: '2026-12-07T10:00:00Z',
+      issuedAt: `${TEST_DAY}T10:00:00Z`,
     });
 
     // Credit 50% using inclusive amount Rs 1090 -> should split into 2 lines (0% and 18%) reversing CGST 45 + SGST 45
@@ -378,7 +382,7 @@ describe('Server clock, Break-glass 30-min expiry & reviews, Supervisor OTP, Enc
   });
 
   it('expires Break-glass grants after 30 minutes and supports Admin governance review', async () => {
-    api._setNowForTests('2026-12-07T10:00:00.000Z');
+    api._setNowForTests(`${TEST_DAY}T10:00:00.000Z`);
     await api.login('admin');
     const allPatients = await api.searchPatients('');
     const unassigned = allPatients[40];
@@ -394,12 +398,12 @@ describe('Server clock, Break-glass 30-min expiry & reviews, Supervisor OTP, Enc
     expect(unlocked.uhid).toBe(unassigned.uhid);
 
     // 25 minutes later: still active
-    api._setNowForTests('2026-12-07T10:25:00.000Z');
+    api._setNowForTests(`${TEST_DAY}T10:25:00.000Z`);
     expect((await api.listActiveBreakGlassGrants()).length).toBe(1);
     await expect(api.getPatientById(unassigned.id)).resolves.toMatchObject({ uhid: unassigned.uhid });
 
     // 31 minutes later: expired & denied
-    api._setNowForTests('2026-12-07T10:31:00.000Z');
+    api._setNowForTests(`${TEST_DAY}T10:31:00.000Z`);
     expect((await api.listActiveBreakGlassGrants()).length).toBe(0);
     await expect(api.getPatientById(unassigned.id)).rejects.toThrow(/Break-glass/i);
 
@@ -423,7 +427,7 @@ describe('Server clock, Break-glass 30-min expiry & reviews, Supervisor OTP, Enc
   });
 
   it('hardens Supervisor OTP with random code, salted SHA-256, 3-attempt lock, 5-min expiry, and Admin-only demo phone', async () => {
-    api._setNowForTests('2026-12-07T11:00:00.000Z');
+    api._setNowForTests(`${TEST_DAY}T11:00:00.000Z`);
     await api.login('billing');
     const pat = (await api.searchPatients(''))[0];
 
@@ -463,7 +467,7 @@ describe('Server clock, Break-glass 30-min expiry & reviews, Supervisor OTP, Enc
     // Fresh challenge expires after 5 minutes
     const ch2 = await api.requestSupervisorOtp('Second discount attempt');
     const code2 = _getLatestCodeForTests(ch2.challengeId)!;
-    api._setNowForTests('2026-12-07T11:06:00.000Z');
+    api._setNowForTests(`${TEST_DAY}T11:06:00.000Z`);
     await expect(
       api.createInvoicesForVisit({
         patientId: pat.id,
